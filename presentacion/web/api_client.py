@@ -84,6 +84,18 @@ def _normalizar_inscripcion(data: dict) -> dict:
     return inscripcion
 
 
+def _contar_participantes(evento: dict) -> int:
+    if 'participantes_count' in evento and evento['participantes_count'] is not None:
+        return evento['participantes_count']
+    if 'total_participantes' in evento and evento['total_participantes'] is not None:
+        return evento['total_participantes']
+    if isinstance(evento.get('inscripciones'), list):
+        return len(evento['inscripciones'])
+    if isinstance(evento.get('participantes'), list):
+        return len(evento['participantes'])
+    return 0
+
+
 def _normalizar_evento(data: dict) -> dict:
     evento = _normalizar_fechas(data, ('fecha', 'fecha_creacion'))
     if not isinstance(evento.get('deporte'), dict):
@@ -96,13 +108,7 @@ def _normalizar_evento(data: dict) -> dict:
     if isinstance(evento.get('inscripciones'), list):
         evento['inscripciones'] = [_normalizar_inscripcion(ins) for ins in evento['inscripciones']]
 
-    if 'participantes_count' not in evento:
-        if isinstance(evento.get('inscripciones'), list):
-            evento['participantes_count'] = len(evento['inscripciones'])
-        elif isinstance(evento.get('participantes'), list):
-            evento['participantes_count'] = len(evento['participantes'])
-        else:
-            evento['participantes_count'] = 0
+    evento['participantes_count'] = _contar_participantes(evento)
 
     fecha = evento.get('fecha')
     evento['ya_paso'] = isinstance(fecha, datetime) and fecha < timezone.now()

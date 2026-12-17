@@ -104,6 +104,28 @@ class ApiClientTests(SimpleTestCase):
         kwargs = session.request.call_args.kwargs
         self.assertEqual(kwargs['headers']['X-Request-ID'], 'req-123')
 
+    def test_mapea_total_participantes_de_pc2(self):
+        fecha_iso = (timezone.now() + timedelta(days=2)).isoformat()
+        session = MagicMock(spec=requests.Session)
+        session.request.return_value = self._mock_response(
+            200,
+            payload=[
+                {
+                    'id': 3,
+                    'nombre': 'Liga Juvenil',
+                    'deporte_id': 1,
+                    'deporte_nombre': 'Fútbol',
+                    'fecha': fecha_iso,
+                    'lugar': 'Estadio',
+                    'total_participantes': 7,
+                },
+            ],
+        )
+        client = ApiClient(base_url='http://pc2:8001/api/v1', session=session)
+        eventos = client.listar_eventos()
+        self.assertEqual(eventos[0]['participantes_count'], 7)
+        self.assertEqual(eventos[0]['deporte']['nombre'], 'Fútbol')
+
     def test_traduce_404_a_api_not_found(self):
         session = MagicMock(spec=requests.Session)
         session.request.return_value = self._mock_response(404, payload={'detail': 'No encontrado'})
