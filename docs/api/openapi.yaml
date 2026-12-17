@@ -1,0 +1,662 @@
+openapi: 3.0.3
+info:
+  title: API de Negocio - Sistema de Eventos Deportivos
+  version: 1.0.0
+  description: >
+    Contrato REST entre el Nivel de Presentación (PC 1) y el Nivel de Aplicación /
+    Negocio (PC 2). PC 2 actúa como autoridad única de reglas de negocio y
+    persistencia sobre PostgreSQL en PC 3.
+servers:
+  - url: http://localhost:8001/api/v1
+    description: Nodo local de negocio (PC 2)
+tags:
+  - name: Sistema
+  - name: Deportes
+  - name: Participantes
+  - name: Eventos
+  - name: Inscripciones
+  - name: Equipos
+
+paths:
+  /health/:
+    get:
+      tags: [Sistema]
+      summary: Verifica estado del servicio y conectividad con PostgreSQL (PC 3)
+      responses:
+        '200':
+          description: Servicio y base de datos operativos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  database:
+                    type: string
+                    example: ok
+        '503':
+          description: Base de datos no disponible
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /resumen/:
+    get:
+      tags: [Sistema]
+      summary: Obtiene totales del sistema y próximos 5 eventos futuros
+      responses:
+        '200':
+          description: Resumen general del sistema
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResumenResponse'
+
+  /deportes/:
+    get:
+      tags: [Deportes]
+      summary: Listar todos los deportes
+      responses:
+        '200':
+          description: Lista de deportes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Deporte'
+    post:
+      tags: [Deportes]
+      summary: Crear un deporte
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeporteInput'
+      responses:
+        '201':
+          description: Deporte creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deporte'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /deportes/{id}/:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Deportes]
+      summary: Obtener detalle de un deporte y sus eventos asociados
+      responses:
+        '200':
+          description: Detalle del deporte
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeporteDetalle'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Deportes]
+      summary: Actualizar un deporte
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeporteInput'
+      responses:
+        '200':
+          description: Deporte actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deporte'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Deportes]
+      summary: Eliminar un deporte (bloqueado si tiene eventos asociados)
+      responses:
+        '204':
+          description: Deporte eliminado
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /participantes/:
+    get:
+      tags: [Participantes]
+      summary: Listar todos los participantes
+      responses:
+        '200':
+          description: Lista de participantes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Participante'
+    post:
+      tags: [Participantes]
+      summary: Crear un participante
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParticipanteInput'
+      responses:
+        '201':
+          description: Participante creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Participante'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /participantes/{id}/:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Participantes]
+      summary: Obtener detalle de un participante y eventos inscritos
+      responses:
+        '200':
+          description: Detalle del participante
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ParticipanteDetalle'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Participantes]
+      summary: Actualizar un participante
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParticipanteInput'
+      responses:
+        '200':
+          description: Participante actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Participante'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Participantes]
+      summary: Eliminar un participante
+      responses:
+        '204':
+          description: Participante eliminado
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /eventos/:
+    get:
+      tags: [Eventos]
+      summary: Listar eventos con filtros opcionales por temporalidad y deporte
+      parameters:
+        - name: filtro
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [todos, futuros, pasados]
+            default: todos
+        - name: deporte_id
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Lista filtrada de eventos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Evento'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+    post:
+      tags: [Eventos]
+      summary: Crear un evento futuro
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventoInput'
+      responses:
+        '201':
+          description: Evento creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evento'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /eventos/{id}/:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Eventos]
+      summary: Obtener detalle de un evento y sus inscripciones
+      responses:
+        '200':
+          description: Detalle del evento
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventoDetalle'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Eventos]
+      summary: Actualizar un evento
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventoInput'
+      responses:
+        '200':
+          description: Evento actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evento'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Eventos]
+      summary: Eliminar un evento
+      responses:
+        '204':
+          description: Evento eliminado
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /eventos/{id}/inscripciones/:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags: [Inscripciones]
+      summary: Inscribir un participante en un evento futuro
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InscripcionInput'
+      responses:
+        '201':
+          description: Inscripción creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InscripcionDetalle'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /eventos/{id}/inscripciones/{participante_id}/:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+      - name: participante_id
+        in: path
+        required: true
+        schema:
+          type: integer
+    delete:
+      tags: [Inscripciones]
+      summary: Desinscribir un participante de un evento
+      responses:
+        '204':
+          description: Inscripción eliminada
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /equipos/:
+    get:
+      tags: [Equipos]
+      summary: Listar equipos (con filtro opcional por deporte)
+      parameters:
+        - name: deporte_id
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Lista de equipos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Equipo'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+    post:
+      tags: [Equipos]
+      summary: Crear un equipo deportivo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EquipoInput'
+      responses:
+        '201':
+          description: Equipo creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Equipo'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /equipos/{id}/:
+    parameters:
+      - $ref: '#/components/parameters/ResourceId'
+    get:
+      tags: [Equipos]
+      summary: Obtener detalle de un equipo
+      responses:
+        '200':
+          description: Detalle del equipo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Equipo'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Equipos]
+      summary: Actualizar un equipo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EquipoInput'
+      responses:
+        '200':
+          description: Equipo actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Equipo'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Equipos]
+      summary: Eliminar un equipo
+      responses:
+        '204':
+          description: Equipo eliminado
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  parameters:
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+  responses:
+    BadRequest:
+      description: Error de validación sintáctica o regla de negocio
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Recurso no encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Conflicto con el estado del recurso
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [detail, errors]
+      properties:
+        detail:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    DeporteInput:
+      type: object
+      required: [nombre]
+      properties:
+        nombre:
+          type: string
+        descripcion:
+          type: string
+          nullable: true
+    Deporte:
+      allOf:
+        - $ref: '#/components/schemas/DeporteInput'
+        - type: object
+          properties:
+            id:
+              type: integer
+            fecha_creacion:
+              type: string
+              format: date-time
+    DeporteDetalle:
+      allOf:
+        - $ref: '#/components/schemas/Deporte'
+        - type: object
+          properties:
+            eventos:
+              type: array
+              items:
+                $ref: '#/components/schemas/EventoResumen'
+    ParticipanteInput:
+      type: object
+      required: [nombre, apellido, email]
+      properties:
+        nombre:
+          type: string
+        apellido:
+          type: string
+        email:
+          type: string
+          format: email
+        telefono:
+          type: string
+          nullable: true
+    Participante:
+      allOf:
+        - $ref: '#/components/schemas/ParticipanteInput'
+        - type: object
+          properties:
+            id:
+              type: integer
+            nombre_completo:
+              type: string
+            fecha_creacion:
+              type: string
+              format: date-time
+    ParticipanteDetalle:
+      allOf:
+        - $ref: '#/components/schemas/Participante'
+        - type: object
+          properties:
+            eventos:
+              type: array
+              items:
+                $ref: '#/components/schemas/EventoResumen'
+    EventoInput:
+      type: object
+      required: [nombre, deporte_id, fecha, lugar]
+      properties:
+        nombre:
+          type: string
+        deporte_id:
+          type: integer
+        fecha:
+          type: string
+          format: date-time
+        lugar:
+          type: string
+        descripcion:
+          type: string
+          nullable: true
+    EventoResumen:
+      type: object
+      properties:
+        id:
+          type: integer
+        nombre:
+          type: string
+        deporte_id:
+          type: integer
+        deporte_nombre:
+          type: string
+        fecha:
+          type: string
+          format: date-time
+        lugar:
+          type: string
+    Evento:
+      allOf:
+        - $ref: '#/components/schemas/EventoInput'
+        - type: object
+          properties:
+            id:
+              type: integer
+            deporte_nombre:
+              type: string
+            deporte:
+              type: object
+              properties:
+                id:
+                  type: integer
+                nombre:
+                  type: string
+            total_participantes:
+              type: integer
+            fecha_creacion:
+              type: string
+              format: date-time
+    InscripcionInput:
+      type: object
+      required: [participante_id]
+      properties:
+        participante_id:
+          type: integer
+        numero_inscripcion:
+          type: string
+          nullable: true
+    InscripcionDetalle:
+      type: object
+      properties:
+        participante:
+          $ref: '#/components/schemas/Participante'
+        fecha_inscripcion:
+          type: string
+          format: date-time
+        numero_inscripcion:
+          type: string
+          nullable: true
+    EventoDetalle:
+      allOf:
+        - $ref: '#/components/schemas/Evento'
+        - type: object
+          properties:
+            inscripciones:
+              type: array
+              items:
+                $ref: '#/components/schemas/InscripcionDetalle'
+    EquipoInput:
+      type: object
+      required: [nombre, deporte_id, ciudad]
+      properties:
+        nombre:
+          type: string
+        deporte_id:
+          type: integer
+        ciudad:
+          type: string
+        fecha_fundacion:
+          type: string
+          format: date
+          nullable: true
+    Equipo:
+      allOf:
+        - $ref: '#/components/schemas/EquipoInput'
+        - type: object
+          properties:
+            id:
+              type: integer
+            deporte_nombre:
+              type: string
+            deporte:
+              type: object
+              properties:
+                id:
+                  type: integer
+                nombre:
+                  type: string
+            fecha_creacion:
+              type: string
+              format: date-time
+    ResumenResponse:
+      type: object
+      properties:
+        total_deportes:
+          type: integer
+        total_eventos:
+          type: integer
+        total_participantes:
+          type: integer
+        total_equipos:
+          type: integer
+        eventos_futuros:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventoResumen'
