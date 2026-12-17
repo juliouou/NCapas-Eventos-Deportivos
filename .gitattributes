@@ -1,0 +1,3 @@
+# Los scripts corren dentro de contenedores Linux: con CRLF (Windows) fallan.
+*.sh text eol=lf
+*.conf text eol=lf
