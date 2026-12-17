@@ -33,7 +33,6 @@ db.sqlite3
 db.sqlite3-journal
 /media
 /staticfiles
-/static
 
 # IDE
 .vscode/
@@ -49,7 +48,3 @@ Thumbs.db
 # Environment variables
 .env
 .env.local
-
-# Docker
-.dockerignore
-

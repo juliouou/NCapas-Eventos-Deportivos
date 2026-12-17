@@ -1,0 +1,28 @@
+# Control de versiones y CI
+.git
+.gitignore
+.gitattributes
+.github
+
+# Entornos virtuales y caché de Python
+venv
+.venv
+env
+ENV
+**/__pycache__
+**/*.py[cod]
+
+# Secretos y datos locales
+**/.env
+**/.env.*
+!**/.env.example
+db.sqlite3
+db.sqlite3-journal
+*.log
+
+# Archivos que la aplicación no necesita en ejecución
+docs
+*.md
+.vscode
+.idea
+.DS_Store

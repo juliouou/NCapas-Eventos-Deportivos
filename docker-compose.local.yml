@@ -1,0 +1,91 @@
+# Simulación de los 3 niveles en una sola PC, con redes aisladas.
+#
+#   Solo la base de datos (funciona desde ya):
+#     docker compose -f docker-compose.local.yml up -d
+#   Los 3 niveles (requiere las ramas de PC 1 y PC 2 ya fusionadas):
+#     docker compose -f docker-compose.local.yml --profile completo up -d --build
+#
+# Las credenciales de este archivo son solo para pruebas locales.
+name: ncapas-local
+
+services:
+  # ---------- PC 1: presentación ----------
+  nginx:
+    profiles: ["completo"]
+    image: nginx:1.25-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./deploy/pc1-presentacion/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./static:/static:ro
+    networks: [red_web]
+    depends_on: [web-ui]
+
+  web-ui:
+    profiles: ["completo"]
+    build:
+      context: .
+      dockerfile: presentacion/Dockerfile
+    environment:
+      BACKEND_API_URL: http://api-negocio:8001/api/v1
+      SECRET_KEY: solo-para-pruebas-locales
+      ALLOWED_HOSTS: localhost,127.0.0.1,web-ui
+    networks: [red_web, red_app]
+    depends_on: [api-negocio]
+
+  # ---------- PC 2: negocio ----------
+  api-negocio:
+    profiles: ["completo"]
+    build: .
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             gunicorn eventos_deportivos.wsgi:application --bind 0.0.0.0:8001"
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: eventos_db
+      DB_USER: eventos_user
+      DB_PASSWORD: eventos_local
+      SECRET_KEY: solo-para-pruebas-locales
+      DEBUG: "0"
+      ALLOWED_HOSTS: localhost,127.0.0.1,api-negocio
+    ports:
+      - "8001:8001"
+    networks: [red_app, red_datos]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # ---------- PC 3: datos ----------
+  db:
+    image: postgres:15-alpine
+    entrypoint: ["sh", "/ncapas/entrypoint.sh"]
+    environment:
+      POSTGRES_DB: eventos_db
+      POSTGRES_USER: eventos_user
+      POSTGRES_PASSWORD: eventos_local
+      ALLOWED_APP_IP: 172.30.3.0/24
+      TZ: America/Guayaquil
+    volumes:
+      - postgres_local:/var/lib/postgresql/data
+      - ./deploy/pc3-datos/entrypoint.sh:/ncapas/entrypoint.sh:ro
+    networks: [red_datos]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+networks:
+  red_web:
+  red_app:
+  # internal: nadie fuera de esta red (ni el host) llega a la base.
+  red_datos:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.3.0/24
+
+volumes:
+  postgres_local:

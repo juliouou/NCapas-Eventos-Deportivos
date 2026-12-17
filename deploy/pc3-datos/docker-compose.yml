@@ -1,0 +1,29 @@
+# PC 3: nivel de datos. Uso:
+#   docker compose -f deploy/pc3-datos/docker-compose.yml up -d
+name: ncapas-pc3
+
+services:
+  db:
+    image: postgres:15-alpine
+    entrypoint: ["sh", "/ncapas/entrypoint.sh"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?copia .env.example a .env}
+      POSTGRES_USER: ${POSTGRES_USER:?copia .env.example a .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en .env}
+      ALLOWED_APP_IP: ${ALLOWED_APP_IP:?define la IP de PC 2 en .env}
+      TZ: America/Guayaquil
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./entrypoint.sh:/ncapas/entrypoint.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
