@@ -1,0 +1,23 @@
+services:
+  api-negocio:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    container_name: api-negocio
+    env_file:
+      - .env
+    ports:
+      - "8001:8001"
+    command: >
+      gunicorn eventos_deportivos.wsgi:application
+      --bind 0.0.0.0:8001
+      --workers 3
+      --access-logfile -
+      --error-logfile -
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8001/api/v1/health/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped

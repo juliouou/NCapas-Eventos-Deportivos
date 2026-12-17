@@ -1,18 +1,31 @@
-from django.shortcuts import render, redirect, get_object_or_404
-from django.views.generic import ListView, CreateView, DetailView, UpdateView, DeleteView
 from django.contrib import messages
-from django.urls import reverse_lazy
 from django.core.exceptions import ValidationError
-from .models import Deporte, Evento, Participante
-from .forms import DeporteForm, EventoForm, ParticipanteForm
-from .services import DeporteService, EventoService, ParticipanteService
+from django.http import Http404
+from django.shortcuts import redirect, render
+from django.urls import reverse_lazy
+from django.views.decorators.http import require_POST
+from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
+from .forms import DeporteForm, EquipoForm, EventoForm, ParticipanteForm
+from .services import (
+    DeporteService,
+    EquipoService,
+    EventoService,
+    ParticipanteService,
+    SistemaService,
+)
+
+
+def _obtener_o_404(servicio_fn, obj_id: int, mensaje: str):
+    obj = servicio_fn(obj_id)
+    if not obj:
+        raise Http404(mensaje)
+    return obj
 
 
 # ==================== VISTAS PARA DEPORTES ====================
 
 class DeporteListView(ListView):
     """Vista para listar todos los deportes"""
-    model = Deporte
     template_name = 'eventos/lista_deportes.html'
     context_object_name = 'deportes'
 
@@ -22,7 +35,6 @@ class DeporteListView(ListView):
 
 class DeporteCreateView(CreateView):
     """Vista para crear un nuevo deporte"""
-    model = Deporte
     form_class = DeporteForm
     template_name = 'eventos/crear_deporte.html'
     success_url = reverse_lazy('eventos:lista_deportes')
@@ -41,31 +53,26 @@ class DeporteCreateView(CreateView):
 
 class DeporteDetailView(DetailView):
     """Vista para ver los detalles de un deporte"""
-    model = Deporte
     template_name = 'eventos/detalle_deporte.html'
     context_object_name = 'deporte'
 
-    def get_object(self):
-        deporte_id = self.kwargs.get('pk')
-        deporte = DeporteService.obtener_por_id(deporte_id)
-        if not deporte:
-            messages.error(self.request, 'Deporte no encontrado.')
-            return None
-        return deporte
+    def get_object(self, queryset=None):
+        return _obtener_o_404(DeporteService.obtener_por_id, self.kwargs.get('pk'), 'Deporte no encontrado.')
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        if self.object:
-            context['eventos'] = EventoService.obtener_por_deporte(self.object.id)
+        context['eventos'] = EventoService.obtener_por_deporte(self.object.id)
         return context
 
 
 class DeporteUpdateView(UpdateView):
     """Vista para actualizar un deporte"""
-    model = Deporte
     form_class = DeporteForm
     template_name = 'eventos/crear_deporte.html'
     success_url = reverse_lazy('eventos:lista_deportes')
+
+    def get_object(self, queryset=None):
+        return _obtener_o_404(DeporteService.obtener_por_id, self.kwargs.get('pk'), 'Deporte no encontrado.')
 
     def form_valid(self, form):
         try:
@@ -82,11 +89,13 @@ class DeporteUpdateView(UpdateView):
 
 class DeporteDeleteView(DeleteView):
     """Vista para eliminar un deporte"""
-    model = Deporte
     template_name = 'eventos/eliminar_deporte.html'
     success_url = reverse_lazy('eventos:lista_deportes')
 
-    def delete(self, request, *args, **kwargs):
+    def get_object(self, queryset=None):
+        return _obtener_o_404(DeporteService.obtener_por_id, self.kwargs.get('pk'), 'Deporte no encontrado.')
+
+    def form_valid(self, form):
         try:
             deporte_id = self.kwargs.get('pk')
             DeporteService.eliminar(deporte_id)
@@ -101,7 +110,6 @@ class DeporteDeleteView(DeleteView):
 
 class ParticipanteListView(ListView):
     """Vista para listar todos los participantes"""
-    model = Participante
     template_name = 'eventos/lista_participantes.html'
     context_object_name = 'participantes'
 
@@ -111,7 +119,6 @@ class ParticipanteListView(ListView):
 
 class ParticipanteCreateView(CreateView):
     """Vista para crear un nuevo participante"""
-    model = Participante
     form_class = ParticipanteForm
     template_name = 'eventos/crear_participante.html'
     success_url = reverse_lazy('eventos:lista_participantes')
@@ -137,31 +144,34 @@ class ParticipanteCreateView(CreateView):
 
 class ParticipanteDetailView(DetailView):
     """Vista para ver los detalles de un participante"""
-    model = Participante
     template_name = 'eventos/detalle_participante.html'
     context_object_name = 'participante'
 
-    def get_object(self):
-        participante_id = self.kwargs.get('pk')
-        participante = ParticipanteService.obtener_por_id(participante_id)
-        if not participante:
-            messages.error(self.request, 'Participante no encontrado.')
-            return None
-        return participante
+    def get_object(self, queryset=None):
+        return _obtener_o_404(
+            ParticipanteService.obtener_por_id,
+            self.kwargs.get('pk'),
+            'Participante no encontrado.'
+        )
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        if self.object:
-            context['eventos'] = self.object.eventos.all()
+        context['eventos'] = ParticipanteService.obtener_eventos_inscritos(self.object.id)
         return context
 
 
 class ParticipanteUpdateView(UpdateView):
     """Vista para actualizar un participante"""
-    model = Participante
     form_class = ParticipanteForm
     template_name = 'eventos/crear_participante.html'
     success_url = reverse_lazy('eventos:lista_participantes')
+
+    def get_object(self, queryset=None):
+        return _obtener_o_404(
+            ParticipanteService.obtener_por_id,
+            self.kwargs.get('pk'),
+            'Participante no encontrado.'
+        )
 
     def form_valid(self, form):
         try:
@@ -186,11 +196,17 @@ class ParticipanteUpdateView(UpdateView):
 
 class ParticipanteDeleteView(DeleteView):
     """Vista para eliminar un participante"""
-    model = Participante
     template_name = 'eventos/eliminar_participante.html'
     success_url = reverse_lazy('eventos:lista_participantes')
 
-    def delete(self, request, *args, **kwargs):
+    def get_object(self, queryset=None):
+        return _obtener_o_404(
+            ParticipanteService.obtener_por_id,
+            self.kwargs.get('pk'),
+            'Participante no encontrado.'
+        )
+
+    def form_valid(self, form):
         try:
             participante_id = self.kwargs.get('pk')
             ParticipanteService.eliminar(participante_id)
@@ -204,18 +220,30 @@ class ParticipanteDeleteView(DeleteView):
 # ==================== VISTAS PARA EVENTOS ====================
 
 class EventoListView(ListView):
-    """Vista para listar todos los eventos"""
-    model = Evento
+    """Vista para listar eventos con filtros por temporalidad y deporte"""
     template_name = 'eventos/lista_eventos.html'
     context_object_name = 'eventos'
 
     def get_queryset(self):
-        return EventoService.obtener_todos()
+        filtro = self.request.GET.get('filtro', 'todos')
+        deporte_raw = self.request.GET.get('deporte_id', '').strip()
+        deporte_id = int(deporte_raw) if deporte_raw.isdigit() else None
+        try:
+            return EventoService.filtrar(filtro=filtro, deporte_id=deporte_id)
+        except ValidationError as e:
+            messages.error(self.request, str(e))
+            return EventoService.obtener_todos()
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['filtro_actual'] = self.request.GET.get('filtro', 'todos')
+        context['deporte_actual'] = self.request.GET.get('deporte_id', '')
+        context['deportes'] = DeporteService.obtener_todos()
+        return context
 
 
 class EventoCreateView(CreateView):
     """Vista para crear un nuevo evento"""
-    model = Evento
     form_class = EventoForm
     template_name = 'eventos/crear_evento.html'
     success_url = reverse_lazy('eventos:lista_eventos')
@@ -243,32 +271,28 @@ class EventoCreateView(CreateView):
 
 class EventoDetailView(DetailView):
     """Vista para ver los detalles de un evento"""
-    model = Evento
     template_name = 'eventos/detalle_evento.html'
     context_object_name = 'evento'
 
-    def get_object(self):
-        evento_id = self.kwargs.get('pk')
-        evento = EventoService.obtener_por_id(evento_id)
-        if not evento:
-            messages.error(self.request, 'Evento no encontrado.')
-            return None
-        return evento
+    def get_object(self, queryset=None):
+        return _obtener_o_404(EventoService.obtener_por_id, self.kwargs.get('pk'), 'Evento no encontrado.')
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        if self.object:
-            context['participantes'] = self.object.participantes.all()
-            context['todos_participantes'] = ParticipanteService.obtener_todos()
+        context['participantes'] = self.object.participantes.all()
+        context['inscripciones'] = EventoService.obtener_inscripciones(self.object.id)
+        context['todos_participantes'] = ParticipanteService.obtener_todos()
         return context
 
 
 class EventoUpdateView(UpdateView):
     """Vista para actualizar un evento"""
-    model = Evento
     form_class = EventoForm
     template_name = 'eventos/crear_evento.html'
     success_url = reverse_lazy('eventos:lista_eventos')
+
+    def get_object(self, queryset=None):
+        return _obtener_o_404(EventoService.obtener_por_id, self.kwargs.get('pk'), 'Evento no encontrado.')
 
     def form_valid(self, form):
         try:
@@ -295,11 +319,13 @@ class EventoUpdateView(UpdateView):
 
 class EventoDeleteView(DeleteView):
     """Vista para eliminar un evento"""
-    model = Evento
     template_name = 'eventos/eliminar_evento.html'
     success_url = reverse_lazy('eventos:lista_eventos')
 
-    def delete(self, request, *args, **kwargs):
+    def get_object(self, queryset=None):
+        return _obtener_o_404(EventoService.obtener_por_id, self.kwargs.get('pk'), 'Evento no encontrado.')
+
+    def form_valid(self, form):
         try:
             evento_id = self.kwargs.get('pk')
             EventoService.eliminar(evento_id)
@@ -310,14 +336,131 @@ class EventoDeleteView(DeleteView):
             return redirect(self.success_url)
 
 
+@require_POST
+def inscribir_participante(request, pk):
+    """Inscribir un participante en un evento desde la interfaz web."""
+    participante_raw = request.POST.get('participante_id', '').strip()
+    numero_inscripcion = request.POST.get('numero_inscripcion', '').strip() or None
+    if not participante_raw.isdigit():
+        messages.error(request, 'Debe seleccionar un participante válido.')
+        return redirect('eventos:detalle_evento', pk=pk)
+
+    try:
+        EventoService.inscribir_participante(pk, int(participante_raw), numero_inscripcion)
+        messages.success(request, 'Participante inscrito exitosamente.')
+    except ValidationError as e:
+        messages.error(request, str(e))
+    return redirect('eventos:detalle_evento', pk=pk)
+
+
+@require_POST
+def desinscribir_participante(request, pk, participante_id):
+    """Desinscribir un participante de un evento desde la interfaz web."""
+    try:
+        EventoService.desinscribir_participante(pk, participante_id)
+        messages.success(request, 'Participante desinscrito exitosamente.')
+    except ValidationError as e:
+        messages.error(request, str(e))
+    return redirect('eventos:detalle_evento', pk=pk)
+
+
+# ==================== VISTAS PARA EQUIPOS ====================
+
+class EquipoListView(ListView):
+    """Vista para listar todos los equipos"""
+    template_name = 'eventos/lista_equipos.html'
+    context_object_name = 'equipos'
+
+    def get_queryset(self):
+        return EquipoService.obtener_todos()
+
+
+class EquipoCreateView(CreateView):
+    """Vista para crear un nuevo equipo"""
+    form_class = EquipoForm
+    template_name = 'eventos/crear_equipo.html'
+    success_url = reverse_lazy('eventos:lista_equipos')
+
+    def form_valid(self, form):
+        try:
+            nombre = form.cleaned_data['nombre']
+            deporte_id = form.cleaned_data['deporte'].id
+            ciudad = form.cleaned_data['ciudad']
+            fecha_fundacion = form.cleaned_data.get('fecha_fundacion')
+            EquipoService.crear(
+                nombre=nombre,
+                deporte_id=deporte_id,
+                ciudad=ciudad,
+                fecha_fundacion=fecha_fundacion
+            )
+            messages.success(self.request, f'Equipo "{nombre}" creado exitosamente.')
+            return redirect(self.success_url)
+        except ValidationError as e:
+            messages.error(self.request, str(e))
+            return self.form_invalid(form)
+
+
+class EquipoDetailView(DetailView):
+    """Vista para ver los detalles de un equipo"""
+    template_name = 'eventos/detalle_equipo.html'
+    context_object_name = 'equipo'
+
+    def get_object(self, queryset=None):
+        return _obtener_o_404(EquipoService.obtener_por_id, self.kwargs.get('pk'), 'Equipo no encontrado.')
+
+
+class EquipoUpdateView(UpdateView):
+    """Vista para actualizar un equipo"""
+    form_class = EquipoForm
+    template_name = 'eventos/crear_equipo.html'
+    success_url = reverse_lazy('eventos:lista_equipos')
+
+    def get_object(self, queryset=None):
+        return _obtener_o_404(EquipoService.obtener_por_id, self.kwargs.get('pk'), 'Equipo no encontrado.')
+
+    def form_valid(self, form):
+        try:
+            equipo_id = self.kwargs.get('pk')
+            nombre = form.cleaned_data.get('nombre')
+            deporte_id = form.cleaned_data.get('deporte').id if form.cleaned_data.get('deporte') else None
+            ciudad = form.cleaned_data.get('ciudad')
+            fecha_fundacion = form.cleaned_data.get('fecha_fundacion')
+            EquipoService.actualizar(
+                equipo_id,
+                nombre=nombre,
+                deporte_id=deporte_id,
+                ciudad=ciudad,
+                fecha_fundacion=fecha_fundacion
+            )
+            messages.success(self.request, 'Equipo actualizado exitosamente.')
+            return redirect(self.success_url)
+        except ValidationError as e:
+            messages.error(self.request, str(e))
+            return self.form_invalid(form)
+
+
+class EquipoDeleteView(DeleteView):
+    """Vista para eliminar un equipo"""
+    template_name = 'eventos/eliminar_equipo.html'
+    success_url = reverse_lazy('eventos:lista_equipos')
+
+    def get_object(self, queryset=None):
+        return _obtener_o_404(EquipoService.obtener_por_id, self.kwargs.get('pk'), 'Equipo no encontrado.')
+
+    def form_valid(self, form):
+        try:
+            equipo_id = self.kwargs.get('pk')
+            EquipoService.eliminar(equipo_id)
+            messages.success(self.request, 'Equipo eliminado exitosamente.')
+            return redirect(self.success_url)
+        except ValidationError as e:
+            messages.error(self.request, str(e))
+            return redirect(self.success_url)
+
+
 # ==================== VISTA PRINCIPAL ====================
 
 def home(request):
     """Vista principal del sistema"""
-    context = {
-        'total_deportes': DeporteService.obtener_todos().count(),
-        'total_eventos': EventoService.obtener_todos().count(),
-        'total_participantes': ParticipanteService.obtener_todos().count(),
-        'eventos_futuros': EventoService.obtener_futuros()[:5],
-    }
+    context = SistemaService.obtener_resumen()
     return render(request, 'eventos/home.html', context)

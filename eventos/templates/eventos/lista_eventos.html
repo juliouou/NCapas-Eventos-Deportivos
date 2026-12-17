@@ -8,6 +8,30 @@
     <a href="{% url 'eventos:crear_evento' %}" class="btn btn-primary">Crear Evento</a>
 </div>
 
+<form method="get" class="row g-3 mb-4">
+    <div class="col-md-4">
+        <select name="filtro" class="form-select">
+            <option value="todos" {% if filtro_actual == 'todos' %}selected{% endif %}>Todos los eventos</option>
+            <option value="futuros" {% if filtro_actual == 'futuros' %}selected{% endif %}>Eventos futuros</option>
+            <option value="pasados" {% if filtro_actual == 'pasados' %}selected{% endif %}>Eventos pasados</option>
+        </select>
+    </div>
+    <div class="col-md-4">
+        <select name="deporte_id" class="form-select">
+            <option value="">Todos los deportes</option>
+            {% for deporte in deportes %}
+                <option value="{{ deporte.id }}" {% if deporte_actual == deporte.id|stringformat:"s" %}selected{% endif %}>
+                    {{ deporte.nombre }}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-md-4 d-flex gap-2">
+        <button type="submit" class="btn btn-outline-primary">Filtrar</button>
+        <a href="{% url 'eventos:lista_eventos' %}" class="btn btn-outline-secondary">Limpiar</a>
+    </div>
+</form>
+
 {% if eventos %}
 <div class="table-responsive">
     <table class="table table-striped table-hover">
@@ -43,8 +67,7 @@
 </div>
 {% else %}
 <div class="alert alert-info">
-    No hay eventos registrados. <a href="{% url 'eventos:crear_evento' %}">Crear el primero</a>
+    No hay eventos registrados con los filtros seleccionados. <a href="{% url 'eventos:crear_evento' %}">Crear evento</a>
 </div>
 {% endif %}
 {% endblock %}
-

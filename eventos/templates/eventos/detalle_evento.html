@@ -31,29 +31,57 @@
 </div>
 
 <div class="row mt-4">
+    <div class="col-md-12 mb-4">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title">Inscribir Participante</h5>
+                <form method="post" action="{% url 'eventos:inscribir_participante' evento.pk %}" class="row g-3">
+                    {% csrf_token %}
+                    <div class="col-md-6">
+                        <select name="participante_id" class="form-select" required>
+                            <option value="">Seleccione un participante...</option>
+                            {% for p in todos_participantes %}
+                                <option value="{{ p.id }}">{{ p.nombre_completo }} ({{ p.email }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <input type="text" name="numero_inscripcion" class="form-control" placeholder="N° Inscripción (opcional)">
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary w-100">Inscribir</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
     <div class="col-12">
-        <h3>Participantes Inscritos ({{ participantes.count }})</h3>
-        {% if participantes %}
+        <h3>Participantes Inscritos ({{ inscripciones.count }})</h3>
+        {% if inscripciones %}
         <div class="table-responsive">
             <table class="table table-striped">
                 <thead>
                     <tr>
                         <th>Nombre</th>
-                        <th>Apellido</th>
                         <th>Email</th>
-                        <th>Teléfono</th>
+                        <th>N° Inscripción</th>
+                        <th>Fecha Inscripción</th>
                         <th>Acciones</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {% for participante in participantes %}
+                    {% for inscripcion in inscripciones %}
                     <tr>
-                        <td>{{ participante.nombre }}</td>
-                        <td>{{ participante.apellido }}</td>
-                        <td>{{ participante.email }}</td>
-                        <td>{{ participante.telefono|default:"-" }}</td>
-                        <td>
-                            <a href="{% url 'eventos:detalle_participante' participante.pk %}" class="btn btn-sm btn-info">Ver</a>
+                        <td>{{ inscripcion.participante.nombre_completo }}</td>
+                        <td>{{ inscripcion.participante.email }}</td>
+                        <td>{{ inscripcion.numero_inscripcion|default:"-" }}</td>
+                        <td>{{ inscripcion.fecha_inscripcion|date:"d/m/Y H:i" }}</td>
+                        <td class="d-flex gap-2">
+                            <a href="{% url 'eventos:detalle_participante' inscripcion.participante.pk %}" class="btn btn-sm btn-info">Ver</a>
+                            <form method="post" action="{% url 'eventos:desinscribir_participante' evento.pk inscripcion.participante.pk %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Desinscribir</button>
+                            </form>
                         </td>
                     </tr>
                     {% endfor %}
@@ -73,4 +101,3 @@
 </div>
 {% endif %}
 {% endblock %}
-
