@@ -1,0 +1,20 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}{{ titulo }} - Sistema de Eventos Deportivos{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <div class="card border-danger">
+            <div class="card-body">
+                <h2 class="card-title text-danger">{{ titulo }} (HTTP {{ status_code }})</h2>
+                <p class="card-text mt-3">{{ mensaje }}</p>
+                <div class="mt-4">
+                    <a href="{% url 'eventos:home' %}" class="btn btn-primary">Volver al Inicio</a>
+                    <a href="javascript:history.back()" class="btn btn-secondary">Regresar</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

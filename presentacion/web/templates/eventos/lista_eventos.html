@@ -1,0 +1,83 @@
+{% extends 'eventos/base.html' %}
+
+{% block title %}Eventos - Sistema de Eventos Deportivos{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>Lista de Eventos</h1>
+    <a href="{% url 'eventos:crear_evento' %}" class="btn btn-primary">Crear Evento</a>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label d-block">Estado del evento</label>
+                <div class="btn-group" role="group" aria-label="Filtro de tiempo">
+                    <a href="{% url 'eventos:lista_eventos' %}?filtro=todos{% if deporte_seleccionado %}&deporte_id={{ deporte_seleccionado }}{% endif %}"
+                       class="btn {% if filtro_actual == 'todos' %}btn-primary{% else %}btn-outline-primary{% endif %}">Todos</a>
+                    <a href="{% url 'eventos:lista_eventos' %}?filtro=futuros{% if deporte_seleccionado %}&deporte_id={{ deporte_seleccionado }}{% endif %}"
+                       class="btn {% if filtro_actual == 'futuros' %}btn-primary{% else %}btn-outline-primary{% endif %}">Futuros</a>
+                    <a href="{% url 'eventos:lista_eventos' %}?filtro=pasados{% if deporte_seleccionado %}&deporte_id={{ deporte_seleccionado }}{% endif %}"
+                       class="btn {% if filtro_actual == 'pasados' %}btn-primary{% else %}btn-outline-primary{% endif %}">Pasados</a>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <input type="hidden" name="filtro" value="{{ filtro_actual }}">
+                <label for="deporte_id" class="form-label">Filtrar por Deporte</label>
+                <select name="deporte_id" id="deporte_id" class="form-select">
+                    <option value="">Todos los deportes</option>
+                    {% for deporte in deportes %}
+                    <option value="{{ deporte.id }}" {% if deporte_seleccionado == deporte.id %}selected{% endif %}>
+                        {{ deporte.nombre }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-outline-secondary w-100">Filtrar</button>
+                <a href="{% url 'eventos:lista_eventos' %}" class="btn btn-outline-dark">Limpiar</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if eventos %}
+<div class="table-responsive">
+    <table class="table table-striped table-hover">
+        <thead class="table-dark">
+            <tr>
+                <th>ID</th>
+                <th>Nombre</th>
+                <th>Deporte</th>
+                <th>Fecha</th>
+                <th>Lugar</th>
+                <th>Participantes</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for evento in eventos %}
+            <tr>
+                <td>{{ evento.id }}</td>
+                <td><strong>{{ evento.nombre }}</strong></td>
+                <td>{{ evento.deporte.nombre }}</td>
+                <td>{{ evento.fecha|date:"d/m/Y H:i" }}</td>
+                <td>{{ evento.lugar }}</td>
+                <td>{{ evento.participantes_count }}</td>
+                <td>
+                    <a href="{% url 'eventos:detalle_evento' evento.id %}" class="btn btn-sm btn-info">Ver</a>
+                    <a href="{% url 'eventos:editar_evento' evento.id %}" class="btn btn-sm btn-warning">Editar</a>
+                    <a href="{% url 'eventos:eliminar_evento' evento.id %}" class="btn btn-sm btn-danger">Eliminar</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="alert alert-info">
+    No hay eventos registrados para el filtro seleccionado. <a href="{% url 'eventos:crear_evento' %}">Crear evento</a>
+</div>
+{% endif %}
+{% endblock %}
