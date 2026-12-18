@@ -214,3 +214,73 @@ class InscripcionForm(forms.Form):
     def clean_numero_inscripcion(self):
         numero = (self.cleaned_data.get('numero_inscripcion') or '').strip()
         return numero or None
+
+
+class EquipoForm(forms.Form):
+    """Formulario de entrada para crear y editar Equipos."""
+
+    nombre = forms.CharField(
+        label='Nombre del Equipo',
+        max_length=100,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control',
+            'placeholder': 'Ingrese el nombre del equipo',
+        }),
+    )
+    deporte_id = forms.ChoiceField(
+        label='Deporte',
+        choices=(),
+        widget=forms.Select(attrs={'class': 'form-control'}),
+    )
+    ciudad = forms.CharField(
+        label='Ciudad',
+        max_length=100,
+        widget=forms.TextInput(attrs={
+            'class': 'form-control',
+            'placeholder': 'Ingrese la ciudad',
+        }),
+    )
+    fecha_fundacion = forms.DateField(
+        label='Fecha de Fundación',
+        required=False,
+        input_formats=['%Y-%m-%d'],
+        widget=forms.DateInput(
+            format='%Y-%m-%d',
+            attrs={
+                'class': 'form-control',
+                'type': 'date',
+            },
+        ),
+    )
+
+    def __init__(self, *args, deportes=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        opciones = [('', '---------')]
+        for deporte in deportes or []:
+            opciones.append((str(deporte['id']), deporte['nombre']))
+        self.fields['deporte_id'].choices = opciones
+
+    def clean_nombre(self):
+        return _limpiar_texto_obligatorio(
+            self.cleaned_data.get('nombre'),
+            'El nombre del equipo no puede estar vacío.',
+        )
+
+    def clean_ciudad(self):
+        return _limpiar_texto_obligatorio(
+            self.cleaned_data.get('ciudad'),
+            'La ciudad del equipo no puede estar vacía.',
+        )
+
+    def clean_deporte_id(self):
+        valor = self.cleaned_data.get('deporte_id')
+        try:
+            return int(valor)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError('Seleccione un deporte válido.') from exc
+
+    def clean_fecha_fundacion(self):
+        fecha = self.cleaned_data.get('fecha_fundacion')
+        if fecha and fecha > timezone.localdate():
+            raise ValidationError('La fecha de fundación no puede estar en el futuro.')
+        return fecha

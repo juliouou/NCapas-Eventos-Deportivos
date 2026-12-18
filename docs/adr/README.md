@@ -4,16 +4,18 @@ Formato: [MADR 4.0.0](https://adr.github.io/madr/). Un ADR aceptado no se reescr
 
 | ADR | Decisión | Estado | Responsable |
 | :--- | :--- | :--- | :--- |
-| 0001 | Monolito Django con SQLite (situación inicial) | Por redactar; quedará reemplazado por el 0002 | Integrante 1 |
-| 0002 | Despliegue en tres niveles físicos con Docker | Por redactar | Integrante 2 |
-| 0003 | Contrato REST y validación autoritativa en PC 2 | Por redactar | Integrante 1 |
-| 0004 | Capas cerradas, transacciones y *fitness functions* | Por redactar | Integrante 2 |
-| [0005](0005-postgresql-nivel-datos-dedicado.md) | PostgreSQL 15 en un nodo de datos dedicado | `proposed`, pasa a `accepted` tras la revisión cruzada | Integrante 3 |
-| [0006](0006-cache-distribuida-y-observabilidad-entre-niveles.md) | Caché y trazas solo si la latencia lo exige | `proposed` | Integrante 3 |
+| [0001](0001-monolito-django-sqlite-inicial.md) | Monolito Django en 3 capas lógicas con SQLite (situación inicial) | `superseded by ADR-0002` | Integrante 1 (Julio) |
+| [0002](0002-despliegue-tres-niveles-fisicos-docker.md) | Despliegue en 3 niveles físicos aislados con Docker sobre LAN | `accepted` (`supersedes ADR-0001`) | Integrante 2 (Jorge) |
+| [0003](0003-contrato-rest-y-validacion-autoritativa.md) | Contrato REST OpenAPI, UI sin estado y validación autoritativa en PC 2 | `accepted` | Integrante 1 (Julio) |
+| [0004](0004-capas-cerradas-transacciones-y-fitness-functions.md) | Capas cerradas, fronteras transaccionales y *fitness functions* en PC 2 | `accepted` | Integrante 2 (Jorge) |
+| [0005](0005-postgresql-nivel-datos-dedicado.md) | PostgreSQL 15 en un nodo de datos dedicado | `accepted` | Integrante 3 (David León) |
+| [0006](0006-cache-distribuida-y-observabilidad-entre-niveles.md) | Caché Redis y trazas distribuidas solo si la latencia lo exige | `proposed` | Integrante 3 (David León) |
 
 ## Resumen en Y-statements
 
+* **ADR-0001 (reemplazado):** En el contexto de la entrega inicial del Sistema de Eventos Deportivos, frente a la necesidad de demostrar separación lógica en 3 capas con arranque inmediato en una sola máquina, decidimos construir un monolito Django en 3 capas lógicas sobre SQLite y descartamos PostgreSQL y la separación física en 3 nodos desde el inicio, para lograr simplicidad operativa y rapidez de entrega, aceptando que las 3 capas quedaran acopladas a un único proceso y servidor físico.
+* **ADR-0002:** En el contexto del Sistema de Eventos Deportivos distribuido en 3 computadoras de una LAN, enfrentando el requisito de aislar la capa de presentación de la base de datos y desplegar cada capa por un integrante distinto en Docker, decidimos adoptar una topología de 3 niveles físicos (`PC 1 Nginx+UI -> PC 2 API Django/Gunicorn -> PC 3 PostgreSQL 15`) y descartar tanto el monolito replicado como Kubernetes, para lograr aislamiento de red, despliegue reproducible y trabajo paralelo sin conflictos, aceptando mayor latencia por salto HTTP y la necesidad de configurar firewall/IPs en LAN.
+* **ADR-0003:** En el contexto de la separación física entre Presentación (PC 1) y Negocio (PC 2), frente a la necesidad de proteger las reglas de negocio ante cualquier cliente y mantener PC 1 sin acceso a PostgreSQL, decidimos comunicar PC 1 y PC 2 mediante una API REST HTTP/JSON (`/api/v1/`) con UI sin estado (`signed_cookies`) y autoridad de validación en PC 2, descartando gRPC y acceso directo a la base de datos desde PC 1, para lograr integridad, aislamiento físico y desarrollo paralelo, aceptando la latencia de red HTTP entre niveles y mantener validaciones sintácticas en ambos extremos.
+* **ADR-0004:** En el contexto del backend de negocio Django/DRF en PC 2 (`eventos/`), enfrentando el riesgo de degradación arquitectónica hacia el ORM directo y la falta de fronteras transaccionales, decidimos imponer capas cerradas con `Serializer` desacoplado, `@transaction.atomic` en `Services` y una *fitness function* AST ejecutada en CI, descartando el uso de `ModelSerializer` con acceso directo a modelos y revisiones solo manuales, para preservar la separabilidad, atomicidad y testabilidad del dominio, aceptando mayor verbosidad en los serializadores.
 * **ADR-0005:** En el contexto del despliegue en tres computadoras, ante la necesidad de que solo el nivel de negocio acceda a los datos, decidimos usar PostgreSQL 15 en un nodo dedicado y descartamos MySQL 8 y SQLite compartido, para lograr aislamiento y persistencia verificables, aceptando un punto único de fallo y mayor latencia.
-* **ADR-0006:** En el contexto de tres niveles conectados por red, ante la posible latencia de lecturas repetidas, proponemos medir primero y agregar Redis y OpenTelemetry solo si el p95 supera 500 ms, y descartamos agregarlos desde ahora o limitarnos a optimizar PostgreSQL, para evitar complejidad sin justificación, aceptando que la solución no estará lista de inmediato.
-
-Los Y-statements de los ADR 0001 a 0004 se agregan cuando sus responsables los redacten.
+* **ADR-0006 (propuesto):** En el contexto de tres niveles conectados por red, ante la posible latencia de lecturas repetidas, proponemos medir primero y agregar Redis y OpenTelemetry solo si el p95 supera 500 ms, y descartamos agregarlos desde ahora o limitarnos a optimizar PostgreSQL, para evitar complejidad sin justificación, aceptando que la solución no estará lista de inmediato.

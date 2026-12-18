@@ -11,12 +11,12 @@ jobs:
     name: Lint Python Code
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.11'
 
       - name: Install dependencies
         run: |
@@ -25,26 +25,26 @@ jobs:
 
       - name: Run flake8
         run: |
-          flake8 eventos/ eventos_deportivos/ --count --select=E9,F63,F7,F82 --show-source --statistics
-          flake8 eventos/ eventos_deportivos/ --exclude=migrations --count --max-complexity=10 --max-line-length=127 --statistics
+          flake8 eventos/ eventos_deportivos/ presentacion/ --exclude=migrations,staticfiles --count --select=E9,F63,F7,F82 --show-source --statistics
+          flake8 eventos/ eventos_deportivos/ presentacion/ --exclude=migrations,staticfiles --count --max-complexity=10 --max-line-length=127 --statistics
 
   test:
     name: Run Tests and Fitness Functions
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ['3.9', '3.10', '3.11']
+        python-version: ['3.10', '3.11', '3.12']
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
 
       - name: Cache pip packages
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: ~/.cache/pip
           key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
@@ -55,25 +55,32 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+          pip install -r presentacion/requirements.txt
 
-      - name: Run architectural fitness function
+      - name: Run PC 2 architectural fitness function
         run: |
           python -m eventos.fitness
 
-      - name: Run tests
+      - name: Run PC 2 tests
         run: |
           python manage.py test --verbosity=2
+
+      - name: Run PC 1 tests and fitness function
+        working-directory: presentacion
+        run: |
+          python manage.py check
+          python manage.py test web --verbosity=2
 
   migrations:
     name: Check Migrations
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.11'
 
       - name: Install dependencies
         run: |
@@ -88,12 +95,12 @@ jobs:
     name: Security Scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.11'
 
       - name: Install dependencies
         run: |
@@ -110,18 +117,18 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ['3.9', '3.10', '3.11']
+        python-version: ['3.10', '3.11', '3.12']
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
 
       - name: Cache pip packages
-        uses: actions/cache@v3
+        uses: actions/cache@v4
         with:
           path: ~/.cache/pip
           key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
@@ -132,11 +139,15 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+          pip install -r presentacion/requirements.txt
 
-      - name: Verify Django setup
+      - name: Verify PC 2 Django setup and static files
         run: |
           python manage.py check
+          python manage.py collectstatic --noinput
 
-      - name: Collect static files
+      - name: Verify PC 1 Django setup and static files
+        working-directory: presentacion
         run: |
+          python manage.py check
           python manage.py collectstatic --noinput

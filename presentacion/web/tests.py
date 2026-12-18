@@ -293,3 +293,41 @@ class PresentacionVistasTests(SimpleTestCase):
             fetch_redirect_response=False,
         )
         api.desinscribir_participante.assert_called_once_with(evento_id=10, participante_id=5)
+
+    @patch('web.views.ApiClient')
+    def test_equipos_crud_y_rechazo_fecha_futura(self, mock_cls):
+        api = mock_cls.return_value
+        api.listar_deportes.return_value = [{'id': 1, 'nombre': 'Fútbol'}]
+        api.listar_equipos.return_value = [
+            {
+                'id': 4,
+                'nombre': 'Leones FC',
+                'deporte': {'id': 1, 'nombre': 'Fútbol'},
+                'ciudad': 'Loja',
+                'fecha_fundacion': None,
+            },
+        ]
+
+        resp_list = self.client.get(reverse('eventos:lista_equipos'))
+        self.assertEqual(resp_list.status_code, 200)
+        self.assertContains(resp_list, 'Leones FC')
+
+        resp_create = self.client.post(
+            reverse('eventos:crear_equipo'),
+            {'nombre': 'Tigres', 'deporte_id': '1', 'ciudad': 'Quito', 'fecha_fundacion': '2020-05-10'},
+        )
+        self.assertRedirects(resp_create, reverse('eventos:lista_equipos'), fetch_redirect_response=False)
+        api.crear_equipo.assert_called_once_with({
+            'nombre': 'Tigres',
+            'deporte_id': 1,
+            'ciudad': 'Quito',
+            'fecha_fundacion': '2020-05-10',
+        })
+
+        fecha_futura = (timezone.localdate() + timedelta(days=3)).strftime('%Y-%m-%d')
+        resp_bad = self.client.post(
+            reverse('eventos:crear_equipo'),
+            {'nombre': 'Futuro FC', 'deporte_id': '1', 'ciudad': 'Cuenca', 'fecha_fundacion': fecha_futura},
+        )
+        self.assertEqual(resp_bad.status_code, 200)
+        self.assertContains(resp_bad, 'La fecha de fundación no puede estar en el futuro')

@@ -36,4 +36,11 @@ urlpatterns = [
         views.desinscribir_participante,
         name='desinscribir_participante',
     ),
+
+    # Equipos
+    path('equipos/', views.lista_equipos, name='lista_equipos'),
+    path('equipos/crear/', views.crear_equipo, name='crear_equipo'),
+    path('equipos/<int:pk>/', views.detalle_equipo, name='detalle_equipo'),
+    path('equipos/<int:pk>/editar/', views.editar_equipo, name='editar_equipo'),
+    path('equipos/<int:pk>/eliminar/', views.eliminar_equipo, name='eliminar_equipo'),
 ]

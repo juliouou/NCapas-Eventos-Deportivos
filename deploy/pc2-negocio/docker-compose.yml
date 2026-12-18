@@ -5,7 +5,8 @@ services:
       dockerfile: Dockerfile
     container_name: api-negocio
     env_file:
-      - .env
+      - path: .env
+        required: false
     ports:
       - "8001:8001"
     command: >

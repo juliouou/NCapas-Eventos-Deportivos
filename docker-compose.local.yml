@@ -1,8 +1,8 @@
 # Simulación de los 3 niveles en una sola PC, con redes aisladas.
 #
-#   Solo la base de datos (funciona desde ya):
+#   Solo la base de datos:
 #     docker compose -f docker-compose.local.yml up -d
-#   Los 3 niveles (requiere las ramas de PC 1 y PC 2 ya fusionadas):
+#   Los 3 niveles completos:
 #     docker compose -f docker-compose.local.yml --profile completo up -d --build
 #
 # Las credenciales de este archivo son solo para pruebas locales.
@@ -14,24 +14,39 @@ services:
     profiles: ["completo"]
     image: nginx:1.25-alpine
     ports:
-      - "8080:80"
+      - "${LOCAL_WEB_PORT:-8080}:80"
     volumes:
       - ./deploy/pc1-presentacion/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./static:/static:ro
+      - static_local:/staticfiles:ro
     networks: [red_web]
-    depends_on: [web-ui]
+    depends_on:
+      web-ui:
+        condition: service_healthy
 
   web-ui:
     profiles: ["completo"]
     build:
       context: .
       dockerfile: presentacion/Dockerfile
+    command: sh -c "python manage.py collectstatic --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --access-logfile - --error-logfile -"
     environment:
       BACKEND_API_URL: http://api-negocio:8001/api/v1
       SECRET_KEY: solo-para-pruebas-locales
+      DEBUG: "False"
       ALLOWED_HOSTS: localhost,127.0.0.1,web-ui
+      CSRF_TRUSTED_ORIGINS: http://localhost:${LOCAL_WEB_PORT:-8080},http://127.0.0.1:${LOCAL_WEB_PORT:-8080}
+    volumes:
+      - static_local:/app/presentacion/staticfiles
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     networks: [red_web, red_app]
-    depends_on: [api-negocio]
+    depends_on:
+      api-negocio:
+        condition: service_healthy
 
   # ---------- PC 2: negocio ----------
   api-negocio:
@@ -39,7 +54,7 @@ services:
     build: .
     command: >
       sh -c "python manage.py migrate --noinput &&
-             gunicorn eventos_deportivos.wsgi:application --bind 0.0.0.0:8001"
+             gunicorn eventos_deportivos.wsgi:application --bind 0.0.0.0:8001 --workers 3 --access-logfile - --error-logfile -"
     environment:
       DB_HOST: db
       DB_PORT: "5432"
@@ -51,6 +66,12 @@ services:
       ALLOWED_HOSTS: localhost,127.0.0.1,api-negocio
     ports:
       - "8001:8001"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8001/api/v1/health/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
     networks: [red_app, red_datos]
     depends_on:
       db:
@@ -89,3 +110,4 @@ networks:
 
 volumes:
   postgres_local:
+  static_local:

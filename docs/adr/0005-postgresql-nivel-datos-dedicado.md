@@ -1,9 +1,9 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-17
-decision-makers: Integrante 3 (nivel de datos)
-consulted: pendiente de revisión por el Integrante 2
-informed: Integrante 1
+decision-makers: Integrante 3 (David León - nivel de datos)
+consulted: Integrante 1 (Julio) e Integrante 2 (Jorge) — revisado en integración
+informed: Equipo completo y docente de Arquitectura de Software (DSOF_4069)
 ---
 
 # Usar PostgreSQL 15 en un nodo de datos dedicado

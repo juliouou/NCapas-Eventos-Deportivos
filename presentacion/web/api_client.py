@@ -6,7 +6,7 @@ from typing import Any, Optional
 
 from django.conf import settings
 from django.utils import timezone
-from django.utils.dateparse import parse_datetime
+from django.utils.dateparse import parse_date, parse_datetime
 import requests
 
 from .middleware import get_current_request_id
@@ -115,6 +115,23 @@ def _normalizar_evento(data: dict) -> dict:
     return evento
 
 
+def _normalizar_equipo(data: dict) -> dict:
+    equipo = _normalizar_fechas(data, ('fecha_creacion',))
+    if not isinstance(equipo.get('deporte'), dict):
+        equipo['deporte'] = {
+            'id': equipo.get('deporte_id'),
+            'nombre': equipo.get('deporte_nombre', ''),
+        }
+    fecha_fund = equipo.get('fecha_fundacion')
+    if isinstance(fecha_fund, str) and fecha_fund.strip():
+        parsed = parse_date(fecha_fund.strip())
+        if parsed is not None:
+            equipo['fecha_fundacion'] = parsed
+    elif isinstance(fecha_fund, datetime):
+        equipo['fecha_fundacion'] = fecha_fund.date()
+    return equipo
+
+
 def _extraer_error_payload(response: requests.Response) -> tuple[str, dict]:
     try:
         payload = response.json()
@@ -202,6 +219,7 @@ class ApiClient:
             'total_deportes': data.get('total_deportes', 0),
             'total_eventos': data.get('total_eventos', 0),
             'total_participantes': data.get('total_participantes', 0),
+            'total_equipos': data.get('total_equipos', 0),
             'eventos_futuros': eventos,
         }
 
@@ -289,3 +307,25 @@ class ApiClient:
 
     def desinscribir_participante(self, evento_id: int, participante_id: int) -> None:
         self._request('DELETE', f'/eventos/{evento_id}/inscripciones/{participante_id}/')
+
+    # ==================== EQUIPOS ====================
+
+    def listar_equipos(self, deporte_id: Optional[int] = None) -> list[dict]:
+        params = {'deporte_id': deporte_id} if deporte_id else None
+        data = self._request('GET', '/equipos/', params=params) or []
+        return [_normalizar_equipo(item) for item in data]
+
+    def obtener_equipo(self, equipo_id: int) -> dict:
+        data = self._request('GET', f'/equipos/{equipo_id}/')
+        return _normalizar_equipo(data)
+
+    def crear_equipo(self, payload: dict) -> dict:
+        data = self._request('POST', '/equipos/', json_data=payload)
+        return _normalizar_equipo(data)
+
+    def actualizar_equipo(self, equipo_id: int, payload: dict) -> dict:
+        data = self._request('PUT', f'/equipos/{equipo_id}/', json_data=payload)
+        return _normalizar_equipo(data)
+
+    def eliminar_equipo(self, equipo_id: int) -> None:
+        self._request('DELETE', f'/equipos/{equipo_id}/')
